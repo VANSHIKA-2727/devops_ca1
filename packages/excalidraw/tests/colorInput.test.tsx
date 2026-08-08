@@ -1,8 +1,22 @@
 import { normalizeInputColor } from "@excalidraw/common";
+import { beforeEach, vi } from "vitest";
 
+import { ColorInput } from "../components/ColorPicker/ColorInput";
 import { Excalidraw } from "../index";
+import { EditorJotaiProvider } from "../editor-jotai";
 
-import { fireEvent, render, waitFor, toggleMenu } from "./test-utils";
+import { fireEvent, render, screen, waitFor, toggleMenu } from "./test-utils";
+
+vi.mock("../components/App", async () => {
+  const actual = await vi.importActual<typeof import("../components/App")>(
+    "../components/App",
+  );
+
+  return {
+    ...actual,
+    useEditorInterface: () => ({ formFactor: "desktop" }),
+  };
+});
 
 describe("normalizeInputColor", () => {
   describe("hex colors", () => {
@@ -113,6 +127,42 @@ describe("normalizeInputColor", () => {
     it("returns null for partial/malformed colors", () => {
       expect(normalizeInputColor("#ff")).toBe(null);
       expect(normalizeInputColor("rgb(")).toBe(null);
+    });
+  });
+});
+
+describe("ColorInput", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("shows invalid hex feedback and clears it for valid hex input", async () => {
+    const onChange = vi.fn();
+
+    render(
+      <EditorJotaiProvider>
+        <ColorInput
+          color=""
+          onChange={onChange}
+          label="Background color"
+          colorPickerType="canvasBackground"
+          placeholder="Color"
+        />
+      </EditorJotaiProvider>,
+    );
+
+    const input = screen.getByLabelText("Background color");
+
+    fireEvent.change(input, { target: { value: "#ZZZZZZ" } });
+
+    await waitFor(() => {
+      expect(screen.getByText("Invalid HEX code")).toBeTruthy();
+    });
+
+    fireEvent.change(input, { target: { value: "#ff0000" } });
+
+    await waitFor(() => {
+      expect(screen.queryByText("Invalid HEX code")).toBeNull();
     });
   });
 });
@@ -244,6 +294,23 @@ describe("ColorInput error handling", () => {
       expect(
         document.querySelector(".color-picker__error-message"),
       ).toBeFalsy();
+    });
+  });
+
+  it("shows invalid hex feedback for malformed input", async () => {
+    const colorInput = await openCanvasBackgroundColorPicker();
+
+    fireEvent.change(colorInput, { target: { value: "zzzzzz" } });
+
+    await waitFor(() => {
+      const errorLabel = document.querySelector(".color-input-error");
+      const invalidInput = document.querySelector(
+        ".color-picker__input-label-container .color-picker-input",
+      ) as HTMLInputElement;
+      expect(errorLabel?.textContent).toContain("Invalid HEX code");
+      expect(invalidInput.classList.contains("color-picker-input--invalid")).toBe(
+        true,
+      );
     });
   });
 

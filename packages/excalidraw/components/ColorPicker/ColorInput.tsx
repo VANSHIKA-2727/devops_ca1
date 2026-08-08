@@ -14,6 +14,21 @@ import { activeColorPickerSectionAtom } from "./colorPickerUtils";
 
 import type { ColorPickerType } from "./colorPickerUtils";
 
+const isHexValueValid = (inputValue: string) => {
+  const value = inputValue.toLowerCase().trim();
+
+  if (value.length === 0) {
+    return true;
+  }
+
+  const matchesHexPattern = /^#?([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(
+    value,
+  );
+  const normalizedColor = normalizeInputColor(value);
+
+  return matchesHexPattern && !!normalizedColor;
+};
+
 export const ColorInput = ({
   color,
   onChange,
@@ -30,6 +45,7 @@ export const ColorInput = ({
   const editorInterface = useEditorInterface();
   const [innerValue, setInnerValue] = useState(color);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isValid, setIsValid] = useState(() => isHexValueValid(color || ""));
   const [activeSection, setActiveColorPickerSection] = useAtom(
     activeColorPickerSectionAtom,
   );
@@ -41,10 +57,13 @@ export const ColorInput = ({
   const changeColor = useCallback(
     (inputValue: string) => {
       const value = inputValue.toLowerCase().trim();
-      const color = normalizeInputColor(value);
+      const normalizedColor = normalizeInputColor(value);
+      const nextIsValid = isHexValueValid(value);
 
-      if (color) {
-        onChange(color);
+      setIsValid(nextIsValid);
+
+      if (normalizedColor) {
+        onChange(normalizedColor);
         setErrorMessage(null);
       } else if (value.length === 0) {
         setErrorMessage(null);
@@ -75,6 +94,9 @@ export const ColorInput = ({
     };
   }, [setEyeDropperState]);
 
+  const currentValue = (innerValue || "").replace(/^#/, "");
+  const showInvalidState = currentValue.length > 0 && !isValid;
+
   return (
     <div className="color-picker__input-label-container">
       <div
@@ -85,18 +107,28 @@ export const ColorInput = ({
         <div className="color-picker__input-hash">#</div>
         <input
           ref={activeSection === "hex" ? inputRef : undefined}
-          style={{ border: 0, padding: 0 }}
+          style={{
+            padding: 0,
+            ...(showInvalidState
+              ? {
+                  border: "1px solid var(--color-danger, #e03131)",
+                }
+              : { border: 0 }),
+          }}
           spellCheck={false}
-          className="color-picker-input"
+          className={clsx("color-picker-input", {
+            "color-picker-input--invalid": showInvalidState,
+          })}
           aria-label={label}
-          aria-invalid={!!errorMessage}
+          aria-invalid={showInvalidState || !!errorMessage}
           onChange={(event) => {
             changeColor(event.target.value);
           }}
-          value={(innerValue || "").replace(/^#/, "")}
+          value={currentValue}
           onBlur={() => {
             setInnerValue(color);
             setErrorMessage(null);
+            setIsValid(isHexValueValid(color || ""));
           }}
           tabIndex={-1}
           onFocus={() => setActiveColorPickerSection("hex")}
@@ -145,6 +177,21 @@ export const ColorInput = ({
           </>
         )}
       </div>
+      {showInvalidState && (
+        <span
+          className="color-input-error"
+          style={{
+            color: "var(--color-danger, #e03131)",
+            fontSize: "11px",
+            lineHeight: 1.2,
+            marginTop: "2px",
+            alignSelf: "flex-start",
+            display: "block",
+          }}
+        >
+          Invalid HEX code
+        </span>
+      )}
       {errorMessage && (
         <div className="color-picker__error-message" role="alert">
           {errorMessage}

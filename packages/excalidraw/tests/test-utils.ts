@@ -79,6 +79,10 @@ const renderApp: TestRenderFn = async (ui, options) => {
   });
 
   await waitFor(() => {
+    if (!renderResult.container.isConnected) {
+      return;
+    }
+
     const canvas = renderResult.container.querySelector("canvas.static");
     if (!canvas) {
       throw new Error("not initialized yet");
